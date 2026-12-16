@@ -1,30 +1,33 @@
-# boosting-by-residuals
+# Boosting regression trees by fitting residuals
 
-A from-scratch implementation of the boosting idea using nothing but
-`sklearn.tree.DecisionTreeRegressor`, so you can see exactly how one tree
-"passes information" to the next.
+Fit a sequence of `sklearn.tree.DecisionTreeRegressor` models, one
+tree at a time. Inspect how fitting each tree to the remaining errors
+changes the ensemble's predictions.
 
 ## What it does
 
-Boosting sounds mysterious until you see the loop:
+Start with a prediction of zero. At stage $`m`$, fit the next tree
+$`h_m`$ to the residuals and add its predictions scaled by the learning rate $`\eta`$.
 
-1. Fit tree 1 on the data.
-2. Compute the residuals `y − prediction`.
-3. Fit tree 2 **on the residuals** — it learns only what tree 1 missed.
-4. Repeat. The ensemble prediction is the **sum** of all tree predictions.
+```math
+r_{i,m}=y_i-F_{m-1}(x_i),\qquad F_m(x)=F_{m-1}(x)+\eta h_m(x)
+```
 
-`ResidualBoostingRegressor` implements exactly that, and the demo prints the
-R² score after every added tree so you can watch it climb (on the bundled
-dummy dataset it moves roughly 0.65 → 0.80 → 0.88 → ... as trees are added),
-then renders a 6-panel plot of the fit improving stage by stage.
+The first tree therefore fits the original targets. Every subsequent
+tree sees the errors left by the preceding ensemble.
 
-Every boosting algorithm is a choice of three knobs, all visible in the code:
+The demo uses the default learning rate of 1. It prints the training R²
+after each tree and renders the six stages side by side.
+
+Three choices determine how the ensemble updates.
 
 | Knob | This repo | XGBoost etc. |
 | --- | --- | --- |
 | How each tree is built | CART, `max_depth=2` | custom split criterion, regularization |
 | How the next tree uses the ensemble | fit on residuals (squared-loss gradient) | fit on arbitrary loss gradients/hessians |
 | How trees are weighted | constant `learning_rate` | shrinkage + leaf-wise weights |
+
+![Boosting regression trees by fitting residuals workflow from Training features and target to Return the ensemble prediction](docs/architecture.svg)
 
 ## Code map
 
@@ -44,13 +47,12 @@ python demo.py
 Output: per-tree R² in the terminal, a bagging comparison line, and
 `boosting_stages.png` showing the fit tightening as trees are added.
 
-## Why boosting usually beats bagging
+## How to read the bagging comparison
 
-Bagging grows independent trees on bootstrapped samples and averages them —
-it reduces variance but every tree attacks the same problem. Boosting grows
-trees **sequentially**, each one aimed at the current ensemble's mistakes, so
-it reduces bias as well. That is why boosted trees dominate tabular ML.
+The random forest averages independent trees, while each boosting stage
+depends on the errors of all earlier stages. The script evaluates both
+on the training data. Use a separate test set to compare generalization.
 
-This is a single-file teaching demo by design; for the real thing see
+For other implementations, see
 [scikit-learn's GradientBoostingRegressor](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.GradientBoostingRegressor.html)
 and [XGBoost](https://github.com/dmlc/xgboost).
